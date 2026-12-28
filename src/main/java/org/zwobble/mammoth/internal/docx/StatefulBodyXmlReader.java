@@ -1,5 +1,6 @@
 package org.zwobble.mammoth.internal.docx;
 
+import org.zwobble.mammoth.ConversionLimits;
 import org.zwobble.mammoth.internal.archives.Archive;
 import org.zwobble.mammoth.internal.archives.Archives;
 import org.zwobble.mammoth.internal.documents.*;
@@ -17,7 +18,6 @@ import static org.zwobble.mammoth.internal.docx.ReadResult.*;
 import static org.zwobble.mammoth.internal.docx.Uris.uriToZipEntryName;
 import static org.zwobble.mammoth.internal.util.Casts.tryCast;
 import static org.zwobble.mammoth.internal.util.Iterables.lazyFilter;
-import static org.zwobble.mammoth.internal.util.Iterables.tryGetLast;
 import static org.zwobble.mammoth.internal.util.Lists.eagerConcat;
 import static org.zwobble.mammoth.internal.util.Lists.list;
 import static org.zwobble.mammoth.internal.util.Maps.entry;
@@ -37,6 +37,10 @@ class StatefulBodyXmlReader {
     private final FileReader fileReader;
     private final StringBuilder currentInstrText;
     private final Queue<ComplexField> complexFieldStack;
+    // Modified by Proton AG: the oldest hyperlink field on complexFieldStack, the one each run uses,
+    // and the size of the stack when it was added, so a run does not scan the whole stack.
+    private HyperlinkComplexField outermostHyperlinkComplexField;
+    private int outermostHyperlinkComplexFieldDepth;
     private List<XmlNode> deletedParagraphContents;
 
     private interface ComplexField {
@@ -228,8 +232,30 @@ class StatefulBodyXmlReader {
         );
     }
 
+    // Modified by Proton AG: the field upstream finds by scanning the whole stack for its oldest
+    // hyperlink field at each run, which takes quadratic time with many fields left open.
     private Optional<HyperlinkComplexField> currentHyperlinkComplexField() {
-        return tryGetLast(lazyFilter(this.complexFieldStack, HyperlinkComplexField.class));
+        return Optional.ofNullable(outermostHyperlinkComplexField);
+    }
+
+    // Modified by Proton AG: adds to complexFieldStack, keeping track of its oldest hyperlink field.
+    private void pushComplexField(ComplexField complexField) {
+        complexFieldStack.add(complexField);
+        if (outermostHyperlinkComplexField == null && complexField instanceof HyperlinkComplexField) {
+            outermostHyperlinkComplexField = (HyperlinkComplexField) complexField;
+            outermostHyperlinkComplexFieldDepth = complexFieldStack.size();
+        }
+    }
+
+    // Modified by Proton AG: removes from complexFieldStack, keeping track of its oldest hyperlink
+    // field: once that is removed, the fields left below it are not hyperlinks.
+    private ComplexField popComplexField() {
+        ComplexField complexField = complexFieldStack.remove();
+        if (complexFieldStack.size() < outermostHyperlinkComplexFieldDepth) {
+            outermostHyperlinkComplexField = null;
+            outermostHyperlinkComplexFieldDepth = 0;
+        }
+        return complexField;
     }
 
     private Optional<String> readHighlight(XmlElementLike properties) {
@@ -325,7 +351,8 @@ class StatefulBodyXmlReader {
     private ReadResult readFieldChar(XmlElement element) {
         String type = element.getAttributeOrNone("w:fldCharType").orElse("");
         if (type.equals("begin")) {
-            complexFieldStack.add(ComplexField.begin(element));
+            // Modified by Proton AG: through pushComplexField.
+            pushComplexField(ComplexField.begin(element));
             currentInstrText.setLength(0);
         } else if (type.equals("end")) {
             if (complexFieldStack.isEmpty()) {
@@ -334,7 +361,8 @@ class StatefulBodyXmlReader {
                 );
             }
 
-            ComplexField complexField = complexFieldStack.remove();
+            // Modified by Proton AG: through popComplexField.
+            ComplexField complexField = popComplexField();
             if (complexField instanceof BeginComplexField) {
                 complexField = parseCurrentInstrText(complexField);
             }
@@ -348,14 +376,18 @@ class StatefulBodyXmlReader {
                 );
             }
 
-            ComplexField complexFieldSeparate = complexFieldStack.remove();
+            // Modified by Proton AG: through popComplexField and pushComplexField.
+            ComplexField complexFieldSeparate = popComplexField();
             ComplexField complexField = parseCurrentInstrText(complexFieldSeparate);
-            complexFieldStack.add(complexField);
+            pushComplexField(complexField);
         }
         return ReadResult.EMPTY_SUCCESS;
     }
 
     private ComplexField parseCurrentInstrText(ComplexField complexField) {
+        // Modified by Proton AG: the instruction is counted each time it is copied and parsed, at each
+        // separator and end of a field, as it is only cleared at the start of the next field.
+        ConversionLimits.countUse(currentInstrText);
         String instrText = currentInstrText.toString();
 
         XmlElementLike fldChar = complexField instanceof BeginComplexField
@@ -370,10 +402,19 @@ class StatefulBodyXmlReader {
         Matcher linkMatcher = linkPattern.matcher(instrText);
         if (linkMatcher.lookingAt()) {
             String location = isNull(linkMatcher.group(2)) ? linkMatcher.group(3) : linkMatcher.group(2);
+            // Modified by Proton AG: the location is counted for each run it links, as the HTML
+            // conversion makes a new string of an anchor for each, and compares an address with the
+            // one of the link before, which can be an equal copy, to join them.
             if (isNull(linkMatcher.group(1))) {
-                return ComplexField.hyperlink(children -> Hyperlink.href(location, Optional.empty(), children));
+                return ComplexField.hyperlink(children -> {
+                    ConversionLimits.countUse(location);
+                    return Hyperlink.href(location, Optional.empty(), children);
+                });
             } else {
-                return ComplexField.hyperlink(children -> Hyperlink.anchor(location, Optional.empty(), children));
+                return ComplexField.hyperlink(children -> {
+                    ConversionLimits.countUse(location);
+                    return Hyperlink.anchor(location, Optional.empty(), children);
+                });
             }
         }
 

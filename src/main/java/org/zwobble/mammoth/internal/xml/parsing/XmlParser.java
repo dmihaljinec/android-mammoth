@@ -1,5 +1,6 @@
 package org.zwobble.mammoth.internal.xml.parsing;
 
+import org.zwobble.mammoth.ConversionLimits;
 import org.zwobble.mammoth.internal.xml.NamespacePrefixes;
 import org.zwobble.mammoth.internal.xml.XmlElement;
 import org.zwobble.mammoth.internal.xml.XmlTextNode;
@@ -55,7 +56,12 @@ public class XmlParser {
             } else {
                 return namespaces.lookupUri(name.getUri())
                     .map(namespace -> namespace.getPrefix().map(prefix -> prefix + ":").orElse("") + name.getLocalName())
-                    .orElseGet(() -> "{" + name.getUri() + "}" + name.getLocalName());
+                    .orElseGet(() -> {
+                        // Modified by Proton AG: the name is built with the URI for each element or
+                        // attribute, so each use counts the URI's length (ConversionLimits).
+                        ConversionLimits.countUse(name.getUri());
+                        return "{" + name.getUri() + "}" + name.getLocalName();
+                    });
             }
             
         }

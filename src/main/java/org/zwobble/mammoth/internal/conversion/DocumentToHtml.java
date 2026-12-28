@@ -57,6 +57,10 @@ public class DocumentToHtml {
     private final Map<String, Comment> comments;
     private final List<NoteReference> noteReferences = new ArrayList<>();
     private final List<ReferencedComment> referencedComments = new ArrayList<>();
+    // Modified by Proton AG: the number of each note referenced, by its type and id, and the label of
+    // each comment referenced, by its id, so a note or comment referenced again is rendered once.
+    private final Map<String, Integer> noteNumbers = new HashMap<>();
+    private final Map<String, String> commentLabels = new HashMap<>();
     private final Set<String> warnings = new HashSet<>();
 
     private static final Context INITIAL_CONTEXT = new Context(false);
@@ -318,22 +322,41 @@ public class DocumentToHtml {
 
         @Override
         public List<HtmlNode> visit(NoteReference noteReference, Context context) {
-            noteReferences.add(noteReference);
+            // Modified by Proton AG: a note referenced again keeps the number of its first reference and
+            // is rendered once, so references cannot multiply its content.
+            String noteKey = noteReference.getNoteType() + ":" + noteReference.getNoteId();
+            Integer noteNumber = noteNumbers.get(noteKey);
+            if (noteNumber == null) {
+                noteReferences.add(noteReference);
+                noteNumber = noteReferences.size();
+                noteNumbers.put(noteKey, noteNumber);
+            }
             String noteAnchor = generateNoteHtmlId(noteReference.getNoteType(), noteReference.getNoteId());
             String noteReferenceAnchor = generateNoteRefHtmlId(noteReference.getNoteType(), noteReference.getNoteId());
             return list(Html.element("sup", list(
                 Html.element("a", map("href", "#" + noteAnchor, "id", noteReferenceAnchor), list(
-                    Html.text("[" + noteReferences.size() + "]"))))));
+                    Html.text("[" + noteNumber + "]"))))));
         }
 
         @Override
         public List<HtmlNode> visit(CommentReference commentReference, Context context) {
             return styleMap.getCommentReference().orElse(HtmlPath.IGNORE).wrap(() -> {
                 String commentId = commentReference.getCommentId();
-                Comment comment = lookup(comments, commentId)
-                    .orElseThrow(() -> new RuntimeException("Referenced comment could not be found, id: " + commentId));
-                String label = "[" + comment.getAuthorInitials().orElse("") + (referencedComments.size() + 1) + "]";
-                referencedComments.add(new ReferencedComment(label, comment));
+                // Modified by Proton AG: a reference to a comment the document does not have is left
+                // out, as references are when comments are not shown, instead of failing the conversion.
+                Optional<Comment> referencedComment = lookup(comments, commentId);
+                if (!referencedComment.isPresent()) {
+                    return list();
+                }
+                Comment comment = referencedComment.get();
+                // Modified by Proton AG: a comment referenced again keeps the label of its first
+                // reference and is rendered once, so references cannot multiply its content.
+                String label = commentLabels.get(commentId);
+                if (label == null) {
+                    label = "[" + comment.getAuthorInitials().orElse("") + (referencedComments.size() + 1) + "]";
+                    referencedComments.add(new ReferencedComment(label, comment));
+                    commentLabels.put(commentId, label);
+                }
 
                 // TODO: Remove duplication with note references
                 return list(Html.element(
