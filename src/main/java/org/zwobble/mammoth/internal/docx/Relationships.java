@@ -28,7 +28,7 @@ public class Relationships {
     public String findTargetByRelationshipId(String relationshipId) {
         String target = lookup(targetsByRelationshipId, relationshipId)
             .orElseThrow(() -> new RuntimeException("Could not find relationship '" + relationshipId + "'"));
-        // Modified by Proton AG: each lookup counts the target's length against the limits of the
+        // Each lookup counts the target's length against the limits of the
         // conversion (ConversionLimits), as each reference copies or scans it.
         ConversionLimits.countUse(target);
         return target;

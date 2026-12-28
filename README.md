@@ -7,8 +7,8 @@ follows [below](#mammoth-docx-to-html-converter-for-javajvm).
 
 ## What the fork changes
 
-Every patched line carries a `Modified by Proton AG` comment, and every added file an
-`Added by Proton AG` comment.
+To see every patched line, diff against `6375848`, upstream's 1.13.0 commit. The files the fork
+adds start with an `Added by Proton AG` comment.
 
 - **Android's XML parser.** Android's `SAXParserFactory` recognises neither the Xerces-only
   `disallow-doctype-decl` feature nor secure processing, so upstream fails every conversion on

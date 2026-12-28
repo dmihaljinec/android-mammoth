@@ -11,7 +11,7 @@ public class HtmlWriter {
         node.accept(new HtmlNode.Visitor() {
             @Override
             public void visit(HtmlElement element) {
-                // Modified by Proton AG: the HTML written is checked against the limit of the conversion
+                // The HTML written is checked against the limit of the conversion
                 // running on this thread (ConversionLimits), before each tag, attribute and text is
                 // added and after each element.
                 ConversionLimits.checkHtmlLength((long) builder.length() + element.getTagName().length() + 1);
@@ -31,13 +31,12 @@ public class HtmlWriter {
                         .append(element.getTagName())
                         .append(">");
                 }
-                // Modified by Proton AG: checked.
                 ConversionLimits.checkHtmlLength(builder.length());
             }
 
             @Override
             public void visit(HtmlTextNode node) {
-                // Modified by Proton AG: checked, before the text is escaped.
+                // Checked before the text is escaped.
                 ConversionLimits.checkHtmlLength(builder.length() + escapedLength(node.getValue(), false));
                 builder.append(HtmlWriter.escapeText(node.getValue()));
             }
@@ -50,7 +49,7 @@ public class HtmlWriter {
 
     private static void generateAttributes(Map<String, String> attributes, StringBuilder builder) {
         for (Map.Entry<String, String> attribute : orderedBy(attributes.entrySet(), Map.Entry::getKey)) {
-            // Modified by Proton AG: checked, before the value is escaped.
+            // Checked before the value is escaped.
             ConversionLimits.checkHtmlLength(
                 builder.length() + attribute.getKey().length() + escapedLength(attribute.getValue(), true) + 4
             );
@@ -63,7 +62,7 @@ public class HtmlWriter {
         }
     }
 
-    // Modified by Proton AG: the length of value once escaped as text, or as an attribute value,
+    // The length of value once escaped as text, or as an attribute value,
     // computed without escaping it, so a value is checked before it grows up to six times.
     private static long escapedLength(String value, boolean isAttributeValue) {
         long length = value.length();

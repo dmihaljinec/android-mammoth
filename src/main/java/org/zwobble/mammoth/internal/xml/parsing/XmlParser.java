@@ -57,7 +57,7 @@ public class XmlParser {
                 return namespaces.lookupUri(name.getUri())
                     .map(namespace -> namespace.getPrefix().map(prefix -> prefix + ":").orElse("") + name.getLocalName())
                     .orElseGet(() -> {
-                        // Modified by Proton AG: the name is built with the URI for each element or
+                        // The name is built with the URI for each element or
                         // attribute, so each use counts the URI's length (ConversionLimits).
                         ConversionLimits.countUse(name.getUri());
                         return "{" + name.getUri() + "}" + name.getLocalName();

@@ -37,7 +37,7 @@ class StatefulBodyXmlReader {
     private final FileReader fileReader;
     private final StringBuilder currentInstrText;
     private final Queue<ComplexField> complexFieldStack;
-    // Modified by Proton AG: the oldest hyperlink field on complexFieldStack, the one each run uses,
+    // The oldest hyperlink field on complexFieldStack, the one each run uses,
     // and the size of the stack when it was added, so a run does not scan the whole stack.
     private HyperlinkComplexField outermostHyperlinkComplexField;
     private int outermostHyperlinkComplexFieldDepth;
@@ -232,13 +232,13 @@ class StatefulBodyXmlReader {
         );
     }
 
-    // Modified by Proton AG: the field upstream finds by scanning the whole stack for its oldest
+    // The field upstream finds by scanning the whole stack for its oldest
     // hyperlink field at each run, which takes quadratic time with many fields left open.
     private Optional<HyperlinkComplexField> currentHyperlinkComplexField() {
         return Optional.ofNullable(outermostHyperlinkComplexField);
     }
 
-    // Modified by Proton AG: adds to complexFieldStack, keeping track of its oldest hyperlink field.
+    // Adds to complexFieldStack, keeping track of its oldest hyperlink field.
     private void pushComplexField(ComplexField complexField) {
         complexFieldStack.add(complexField);
         if (outermostHyperlinkComplexField == null && complexField instanceof HyperlinkComplexField) {
@@ -247,7 +247,7 @@ class StatefulBodyXmlReader {
         }
     }
 
-    // Modified by Proton AG: removes from complexFieldStack, keeping track of its oldest hyperlink
+    // Removes from complexFieldStack, keeping track of its oldest hyperlink
     // field: once that is removed, the fields left below it are not hyperlinks.
     private ComplexField popComplexField() {
         ComplexField complexField = complexFieldStack.remove();
@@ -351,7 +351,6 @@ class StatefulBodyXmlReader {
     private ReadResult readFieldChar(XmlElement element) {
         String type = element.getAttributeOrNone("w:fldCharType").orElse("");
         if (type.equals("begin")) {
-            // Modified by Proton AG: through pushComplexField.
             pushComplexField(ComplexField.begin(element));
             currentInstrText.setLength(0);
         } else if (type.equals("end")) {
@@ -361,7 +360,6 @@ class StatefulBodyXmlReader {
                 );
             }
 
-            // Modified by Proton AG: through popComplexField.
             ComplexField complexField = popComplexField();
             if (complexField instanceof BeginComplexField) {
                 complexField = parseCurrentInstrText(complexField);
@@ -376,7 +374,6 @@ class StatefulBodyXmlReader {
                 );
             }
 
-            // Modified by Proton AG: through popComplexField and pushComplexField.
             ComplexField complexFieldSeparate = popComplexField();
             ComplexField complexField = parseCurrentInstrText(complexFieldSeparate);
             pushComplexField(complexField);
@@ -385,7 +382,7 @@ class StatefulBodyXmlReader {
     }
 
     private ComplexField parseCurrentInstrText(ComplexField complexField) {
-        // Modified by Proton AG: the instruction is counted each time it is copied and parsed, at each
+        // The instruction is counted each time it is copied and parsed, at each
         // separator and end of a field, as it is only cleared at the start of the next field.
         ConversionLimits.countUse(currentInstrText);
         String instrText = currentInstrText.toString();
@@ -402,7 +399,7 @@ class StatefulBodyXmlReader {
         Matcher linkMatcher = linkPattern.matcher(instrText);
         if (linkMatcher.lookingAt()) {
             String location = isNull(linkMatcher.group(2)) ? linkMatcher.group(3) : linkMatcher.group(2);
-            // Modified by Proton AG: the location is counted for each run it links, as the HTML
+            // The location is counted for each run it links, as the HTML
             // conversion makes a new string of an anchor for each, and compares an address with the
             // one of the link before, which can be an equal copy, to join them.
             if (isNull(linkMatcher.group(1))) {

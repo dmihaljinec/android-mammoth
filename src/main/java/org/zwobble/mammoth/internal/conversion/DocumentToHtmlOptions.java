@@ -182,7 +182,7 @@ public class DocumentToHtmlOptions {
         return styleMap;
     }
 
-    // Modified by Proton AG: tells whether the document's own style map is ignored, so it is not even read.
+    // Tells whether the document's own style map is ignored, so it is not even read.
     public boolean isEmbeddedStyleMapDisabled() {
         return disableEmbeddedStyleMap;
     }

@@ -24,12 +24,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 class SimpleSax {
-    // Modified by Proton AG: the features and the property below are named, so each can be set on its own.
+    // The features and the property below are named, so each can be set on its own.
     private static final String DISALLOW_DOCTYPE_DECL = "http://apache.org/xml/features/disallow-doctype-decl";
     private static final String LEXICAL_HANDLER = "http://xml.org/sax/properties/lexical-handler";
 
     static void parseStream(InputStream input, SimpleSaxHandler handler) {
-        // Modified by Proton AG: the parser never gets the bytes of a DTD.
+        // The parser never gets the bytes of a DTD.
         parseInputSource(new InputSource(new DoctypeRejectingInputStream(input)), handler);
     }
 
@@ -42,7 +42,7 @@ class SimpleSax {
         parserFactory.setNamespaceAware(true);
         try {
             parserFactory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-            // Modified by Proton AG: Android's parser recognises neither the Xerces-only
+            // Android's parser recognises neither the Xerces-only
             // disallow-doctype-decl nor secure processing, and setting them threw, so every
             // conversion failed (https://github.com/mwilliamson/java-mammoth/issues/42). Without
             // disallow-doctype-decl, DTDs are rejected by a lexical handler instead; without a DTD no
@@ -52,15 +52,14 @@ class SimpleSax {
             SAXParser saxParser = parserFactory.newSAXParser();
             XMLReader xmlReader = saxParser.getXMLReader();
             if (!isDoctypeDisallowed) {
-                // Modified by Proton AG: throws when the parser cannot report DTDs, so nothing is
+                // Throws when the parser cannot report DTDs, so nothing is
                 // parsed without rejecting them.
                 xmlReader.setProperty(LEXICAL_HANDLER, new DoctypeRejectingLexicalHandler());
             }
-            // Modified by Proton AG: what the parser reports counts against the limits of the conversion
+            // What the parser reports counts against the limits of the conversion
             // running on this thread (ConversionLimits), before any of it is kept.
             ConversionLimits.Part limits = ConversionLimits.startPart();
             xmlReader.setContentHandler(new DefaultHandler() {
-                // Modified by Proton AG: counted.
                 @Override
                 public void startPrefixMapping(String prefix, String uri) {
                     limits.namespace(prefix, uri);
@@ -68,7 +67,7 @@ class SimpleSax {
 
                 @Override
                 public void startElement(String uri, String localName, String qName, Attributes attributes) throws SAXException {
-                    // Modified by Proton AG: counted with its attributes, each counted before the next
+                    // Counted with its attributes, each counted before the next
                     // one's names are read.
                     limits.element(uri, localName, qName, attributes.getLength());
                     ElementName name = new ElementName(uri, localName);
@@ -90,12 +89,10 @@ class SimpleSax {
 
                 @Override
                 public void characters(char[] ch, int start, int length) throws SAXException {
-                    // Modified by Proton AG: counted.
                     limits.text(length);
                     handler.characters(new String(ch, start, length));
                 }
 
-                // Modified by Proton AG: counted.
                 @Override
                 public void processingInstruction(String target, String data) {
                     limits.processingInstruction(target);
@@ -109,7 +106,7 @@ class SimpleSax {
         }
     }
 
-    // Modified by Proton AG: sets a feature to true, and tells whether the parser took it.
+    // Sets a feature to true, and tells whether the parser took it.
     private static boolean trySetFeature(SAXParserFactory parserFactory, String name) {
         try {
             parserFactory.setFeature(name, true);
@@ -119,7 +116,7 @@ class SimpleSax {
         }
     }
 
-    // Modified by Proton AG: fails the read that would give the parser the start of a DTD, `<!DOCTYPE`,
+    // Fails the read that would give the parser the start of a DTD, `<!DOCTYPE`,
     // so the parser never reads one. The lexical handler alone stops the parse only after the parser
     // has taken the bytes it was given, and Android's parser keeps reading them after a handler
     // throws. Zero bytes are skipped, so the start of a DTD in UTF-16 or UTF-32 is found as well.
@@ -185,7 +182,7 @@ class SimpleSax {
         }
     }
 
-    // Modified by Proton AG: stops the parse at the start of a DTD, before any of its declarations is read.
+    // Stops the parse at the start of a DTD, before any of its declarations is read.
     private static class DoctypeRejectingLexicalHandler implements LexicalHandler {
         @Override
         public void startDTD(String name, String publicId, String systemId) throws SAXException {

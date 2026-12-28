@@ -42,7 +42,7 @@ public class InternalDocumentConverter {
     }
 
     private InternalResult<String> convertToHtml(Optional<Path> path, Archive zipFile) {
-        // Modified by Proton AG: a style map that is ignored is not read, so a malformed one does
+        // A style map that is ignored is not read, so a malformed one does
         // not fail the conversion.
         Optional<StyleMap> styleMap = options.isEmbeddedStyleMapDisabled()
             ? Optional.empty()

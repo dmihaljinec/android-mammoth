@@ -57,7 +57,7 @@ public class DocumentToHtml {
     private final Map<String, Comment> comments;
     private final List<NoteReference> noteReferences = new ArrayList<>();
     private final List<ReferencedComment> referencedComments = new ArrayList<>();
-    // Modified by Proton AG: the number of each note referenced, by its type and id, and the label of
+    // The number of each note referenced, by its type and id, and the label of
     // each comment referenced, by its id, so a note or comment referenced again is rendered once.
     private final Map<String, Integer> noteNumbers = new HashMap<>();
     private final Map<String, String> commentLabels = new HashMap<>();
@@ -322,7 +322,7 @@ public class DocumentToHtml {
 
         @Override
         public List<HtmlNode> visit(NoteReference noteReference, Context context) {
-            // Modified by Proton AG: a note referenced again keeps the number of its first reference and
+            // A note referenced again keeps the number of its first reference and
             // is rendered once, so references cannot multiply its content.
             String noteKey = noteReference.getNoteType() + ":" + noteReference.getNoteId();
             Integer noteNumber = noteNumbers.get(noteKey);
@@ -342,14 +342,14 @@ public class DocumentToHtml {
         public List<HtmlNode> visit(CommentReference commentReference, Context context) {
             return styleMap.getCommentReference().orElse(HtmlPath.IGNORE).wrap(() -> {
                 String commentId = commentReference.getCommentId();
-                // Modified by Proton AG: a reference to a comment the document does not have is left
+                // A reference to a comment the document does not have is left
                 // out, as references are when comments are not shown, instead of failing the conversion.
                 Optional<Comment> referencedComment = lookup(comments, commentId);
                 if (!referencedComment.isPresent()) {
                     return list();
                 }
                 Comment comment = referencedComment.get();
-                // Modified by Proton AG: a comment referenced again keeps the label of its first
+                // A comment referenced again keeps the label of its first
                 // reference and is rendered once, so references cannot multiply its content.
                 String label = commentLabels.get(commentId);
                 if (label == null) {
