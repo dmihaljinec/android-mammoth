@@ -2,10 +2,10 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.zwobble.mammoth</groupId>
   <artifactId>mammoth</artifactId>
-  <version>1.13.0</version>
+  <version>1.13.0-android.1</version>
   <packaging>jar</packaging>
   <name>Mammoth</name>
-  <description>Convert Word documents to simple and clean HTML</description>
+  <description>Convert Word documents to simple and clean HTML (fork patched for Android and untrusted documents)</description>
   <url>http://mike.zwobble.org/projects/mammoth/</url>
   <licenses>
     <license>
@@ -20,14 +20,21 @@
     </developer>
   </developers>
   <scm>
-    <connection>scm:git:git@github.com:mwilliamson/java-mammoth.git</connection>
-    <developerConnection>scm:git:git@github.com:mwilliamson/java-mammoth.git</developerConnection>
-    <url>git@github.com:mwilliamson/java-mammoth.git</url>
+    <connection>scm:git:https://github.com/dmihaljinec/android-mammoth.git</connection>
+    <developerConnection>scm:git:git@github.com:dmihaljinec/android-mammoth.git</developerConnection>
+    <url>https://github.com/dmihaljinec/android-mammoth</url>
   </scm>
   <issueManagement>
     <system>GitHub</system>
-    <url>https://github.com/mwilliamson/java-mammoth/issues</url>
+    <url>https://github.com/dmihaljinec/android-mammoth/issues</url>
   </issueManagement>
+  <distributionManagement>
+    <repository>
+      <!-- The server id actions/setup-java writes the GitHub token for. -->
+      <id>github</id>
+      <url>https://maven.pkg.github.com/dmihaljinec/android-mammoth</url>
+    </repository>
+  </distributionManagement>
   <build>
     <plugins>
       <plugin>
@@ -46,15 +53,6 @@
           <includes>
             <include>**/*Tests.java</include>
           </includes>
-        </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.sonatype.central</groupId>
-        <artifactId>central-publishing-maven-plugin</artifactId>
-        <version>0.8.0</version>
-        <extensions>true</extensions>
-        <configuration>
-          <publishingServerId>central</publishingServerId>
         </configuration>
       </plugin>
     </plugins>
@@ -86,20 +84,6 @@
                 <id>attach-javadocs</id>
                 <goals>
                   <goal>jar</goal>
-                </goals>
-              </execution>
-            </executions>
-          </plugin>
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-gpg-plugin</artifactId>
-            <version>1.6</version>
-            <executions>
-              <execution>
-                <id>sign-artifacts</id>
-                <phase>verify</phase>
-                <goals>
-                  <goal>sign</goal>
                 </goals>
               </execution>
             </executions>
