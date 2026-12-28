@@ -182,6 +182,11 @@ public class DocumentToHtmlOptions {
         return styleMap;
     }
 
+    // Tells whether the document's own style map is ignored, so it is not even read.
+    public boolean isEmbeddedStyleMapDisabled() {
+        return disableEmbeddedStyleMap;
+    }
+
     public boolean externalFileAccess() {
         return this.enableExternalFileAccess;
     }

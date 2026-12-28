@@ -1,5 +1,7 @@
 package org.zwobble.mammoth.internal.docx;
 
+import org.zwobble.mammoth.ConversionLimits;
+
 import java.util.List;
 import java.util.Map;
 
@@ -24,8 +26,12 @@ public class Relationships {
     }
 
     public String findTargetByRelationshipId(String relationshipId) {
-        return lookup(targetsByRelationshipId, relationshipId)
+        String target = lookup(targetsByRelationshipId, relationshipId)
             .orElseThrow(() -> new RuntimeException("Could not find relationship '" + relationshipId + "'"));
+        // Each lookup counts the target's length against the limits of the
+        // conversion (ConversionLimits), as each reference copies or scans it.
+        ConversionLimits.countUse(target);
+        return target;
     }
 
     public List<String> findTargetsByType(String type) {

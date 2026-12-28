@@ -1,3 +1,86 @@
+# android-mammoth
+
+A fork of [java-mammoth](https://github.com/mwilliamson/java-mammoth) 1.13.0 that works on Android
+and bounds the memory and time an untrusted document can take. The Java package is unchanged
+(`org.zwobble.mammoth`), so the fork stays a plain diff against upstream. Upstream's documentation
+follows [below](#mammoth-docx-to-html-converter-for-javajvm).
+
+## What the fork changes
+
+To see every patched line, diff against `6375848`, upstream's 1.13.0 commit. The files the fork
+adds start with an `Added by Proton AG` comment.
+
+- **Android's XML parser.** Android's `SAXParserFactory` recognises neither the Xerces-only
+  `disallow-doctype-decl` feature nor secure processing, so upstream fails every conversion on
+  Android ([upstream issue #42](https://github.com/mwilliamson/java-mammoth/issues/42)). DTDs are
+  now rejected through a SAX `LexicalHandler` when the feature is missing, and the input stream
+  fails before the parser reads `<!DOCTYPE`, in any encoding.
+- **Conversion limits.** `ConversionLimits.within(maxElements, maxNames, maxHtmlLength, conversion)`
+  runs a conversion that fails with `ConversionLimits.ExceededException` at the first count over a
+  limit:
+  - XML elements, with attributes, text and characters counted as fractions of an element, and the
+    strings mammoth copies at each use counted at each use;
+  - distinct XML names per part, which Android's parser holds as JNI global references (the VM
+    aborts above 51,200);
+  - the length of the HTML written.
+
+  Outside `within`, nothing is counted.
+- **Untrusted documents.**
+  - With `disableEmbeddedStyleMap()`, the embedded style map is not read at all.
+  - A reference to a missing comment is left out instead of failing.
+  - A note or comment referenced again is rendered once.
+  - Runs inside many open fields convert in linear time.
+  - Warnings quote at most 100 characters of a style's id and name.
+- **R8.** The jar carries `META-INF/proguard/mammoth.pro`, which tells R8 not to warn about
+  `javax.xml.stream`. Android lacks it, and mammoth uses it only to embed a style map into a
+  document.
+
+The tests of these changes are `ConversionLimitsTests`, `SimpleSaxDoctypeTests`,
+`RepeatedReferencesTests` and `UntrustedDocumentTests`.
+
+## Using it
+
+Releases are published to GitHub Packages as `org.zwobble.mammoth:mammoth:<upstream version>-android.<n>`.
+GitHub Packages needs a token with the `read:packages` scope to download, even for a public package.
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        maven("https://maven.pkg.github.com/dmihaljinec/android-mammoth") {
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+            }
+            content { includeGroup("org.zwobble.mammoth") }
+        }
+    }
+}
+
+// build.gradle.kts
+dependencies {
+    implementation("org.zwobble.mammoth:mammoth:1.13.0-android.1")
+}
+```
+
+```java
+String html = ConversionLimits.within(200_000, 5_000, 4_718_592, () ->
+    new DocumentConverter()
+        .disableEmbeddedStyleMap()
+        .convertToHtml(file)
+).getValue();
+```
+
+## Releasing
+
+1. Set `<version>` in `pom.xml` to the release version, such as `1.13.0-android.2`, and merge it.
+2. Publish a GitHub release whose tag is that version with a `v` prefix (`v1.13.0-android.2`).
+   The `Publish` workflow checks the tag, runs the tests and deploys the jar, its sources and its
+   javadoc to GitHub Packages. A version cannot be published twice.
+
+To take a new upstream release, merge its commit, keep the patches, set the version to
+`<new upstream version>-android.1` and run the tests.
+
 # Mammoth .docx to HTML converter for Java/JVM
 
 Mammoth is designed to convert .docx documents,

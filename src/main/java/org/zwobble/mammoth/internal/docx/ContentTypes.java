@@ -1,5 +1,6 @@
 package org.zwobble.mammoth.internal.docx;
 
+import org.zwobble.mammoth.ConversionLimits;
 import org.zwobble.mammoth.internal.util.Maps;
 import org.zwobble.mammoth.internal.util.Paths;
 
@@ -30,7 +31,16 @@ public class ContentTypes {
         this.overrides = overrides;
     }
 
+    // Each lookup counts the content type's length against the limits of the
+    // conversion (ConversionLimits), as each image reference scans it.
     public Optional<String> findContentType(String path) {
+        Optional<String> contentType = findUncountedContentType(path);
+        contentType.ifPresent(ConversionLimits::countUse);
+        return contentType;
+    }
+
+    // Upstream's findContentType.
+    private Optional<String> findUncountedContentType(String path) {
         if (overrides.containsKey(path)) {
             return lookup(overrides, path);
         } else {

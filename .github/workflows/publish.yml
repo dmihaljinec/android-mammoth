@@ -1,0 +1,44 @@
+name: Publish
+
+# Publishes the jar, its sources and its javadoc to GitHub Packages when a release is published.
+# The release's tag must be the project version with a `v` prefix, such as v1.13.0-android.1.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Writes a Maven settings.xml with server `github` (the distributionManagement repository id)
+      # authenticated by GITHUB_ACTOR and GITHUB_TOKEN.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check the tag matches the project version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match the project version $version"
+            exit 1
+          fi
+
+      - name: Test and deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mvn -B -P release deploy
